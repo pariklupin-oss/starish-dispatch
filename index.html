@@ -35,6 +35,8 @@ td.n,th.n{text-align:right;white-space:nowrap}.scroll{overflow-x:auto}.mut{color
 dialog{border:0;border-radius:14px;padding:0;max-width:680px;width:calc(100% - 16px);background:var(--bg);color:var(--ink)}
 .cm{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px}.cm>div{border:1px solid var(--line);border-radius:10px;padding:10px}.cm b.big{font-size:22px;display:block}
 .flex{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#prt{display:none}
+@media print{body>*:not(#prt){display:none!important}#prt{display:block;color:#000;font:12px Arial}#prt h2{text-align:center;font-size:18px}.pt{width:100%;border-collapse:collapse;margin:6px 0}.pt td,.pt th{border:1px solid #000;padding:5px;text-align:center}.sig td{height:60px;vertical-align:bottom}dialog{display:none!important}}
 @media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding:8px 0;border-bottom:1px solid var(--line)}.stack td{border:0;padding:2px 0;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--mut)}.stack td:empty{display:none}}
 </style></head><body>
 <header><div class="band"><h1>Starish Dispatch</h1><span id="st"></span></div></header>
@@ -46,7 +48,7 @@ dialog{border:0;border-radius:14px;padding:0;max-width:680px;width:calc(100% - 1
 </section>
 <section id="load" class="band tab hide">
 <div class="row" style="margin-bottom:10px"><div><label for="dt2">Date</label><input type="date" id="dt2"></div></div>
-<p class="mut">Tap "Load" on a line → select the vehicle used → enter the actual count → Lock. The invoice must be made for this locked quantity.</p>
+<p class="mut">One sheet per vehicle. Enter bundles placed in each line (L1–L5) of the vehicle — totals, weight and difference are calculated. Lock when loading is done; the invoice must be made for the locked quantity.</p>
 <div id="llist"></div>
 </section>
 <section id="rep" class="band tab hide">
@@ -63,6 +65,7 @@ dialog{border:0;border-radius:14px;padding:0;max-width:680px;width:calc(100% - 1
 <div class="scroll"><table class="stack" id="vt"></table></div>
 <button id="vAdd" style="margin-top:10px">+ Vehicle type</button>
 </section>
+<div id="prt"></div>
 <dialog id="dlg"><div class="band" id="dlgB"></div></dialog>
 
 <script>
@@ -169,49 +172,85 @@ function editPlan(id){const p=DAY.plans.find(x=>x.id==id);if(!p)return;
  $('dlg').showModal();
 }
 
-/* ---------- LOAD ---------- */
-function invOf(p){return DAY.inv.filter(i=>i.item===p.item_code).reduce((s,i)=>s+ +i.qty,0)}
-function renderLoad(){
- $('llist').innerHTML=DAY.plans.length?DAY.plans.map(p=>{const v=V.find(x=>x.id===p.vehicle_id),inv=invOf(p);
-  return`<div class="cust"><div class="flex" style="justify-content:space-between"><div><span class="tag ${esc(p.ptype)}">${esc(p.ptype||'?')}</span> <b>${esc(p.item_code)}</b> · ${esc(p.customer)}<div class="mut">${esc(p.item_name||'')}</div></div><span class="tag ${esc(p.status)}">${esc(p.status)}</span></div>
-  <div class="mut" style="margin-top:4px">Plan <b>${fmt(p.plan_qty)}</b>${v?' · '+esc(v.name)+' '+esc(p.vehicle_no||''):''}${p.final_qty!=null?' · Loaded <b>'+fmt(p.final_qty)+'</b>':''}${inv?' · ERP invoice <b>'+fmt(inv)+'</b>':''}</div>
-  ${p.final_qty!=null&&inv&&inv!=p.final_qty?`<div class="warn">Loaded ${fmt(p.final_qty)} but ERP invoice is ${fmt(inv)} — check the invoice!</div>`:''}
-  <button class="p" data-ld="${p.id}" style="margin-top:8px">${p.status==='Dispatched'?'View / Edit':'Load'}</button></div>`}).join(''):'<div class="card">No plan for this date.</div>';
+/* ---------- LOADING SHEET ---------- */
+let SHEETS=[],SH=null;
+const LN=5;
+async function renderLoad(){
+ try{SHEETS=await rpc('dsp_sheets',{p_date:$('dt2').value})}catch(e){st(e.message,1);SHEETS=[]}
+ const pend=DAY.plans.filter(p=>p.status==='Planned');
+ $('llist').innerHTML=`<div class="flex" style="margin-bottom:12px"><button class="p" id="nsB">+ New loading sheet</button><span class="mut">${pend.length} planned line(s) not yet on a sheet</span></div>`+
+ (SHEETS.length?SHEETS.map(x=>{const q=(x.items||[]).reduce((s,i)=>s+ +i.qty||0,0),v=V.find(y=>y.id===x.vehicle_id);
+  return`<div class="cust"><div class="flex" style="justify-content:space-between"><div><b>#${x.id} · ${esc(x.customer||'')}</b><div class="mut">${esc(x.vehicle_no||'')} ${esc(v?.name||'')} · ${(x.items||[]).length} item(s) · ${fmt(q)} pcs</div></div><span class="tag ${esc(x.status)}">${esc(x.status)}</span></div>
+  <button class="p" data-sh="${x.id}" style="margin-top:8px">${x.status==='Dispatched'?'View / Edit':'Continue loading'}</button></div>`}).join(''):'<div class="card">No loading sheet for this date yet.</div>');
+ $('nsB').onclick=newSheet;
 }
-function loadDlg(id){
- const p=DAY.plans.find(x=>x.id==id),d=dimOf(p.item_code)||{},it=DAY.items[p.item_code]||{};
- $('dlgB').innerHTML=`<h2 style="font-size:21px">${esc(p.item_code)} · ${esc(p.customer)}</h2><p class="mut" style="margin:2px 0 8px">Plan ${fmt(p.plan_qty)} · ${esc(p.ptype||'')} · ${esc(it.name||p.item_name||'')}</p>
- <div class="row"><div><label for="lV">Vehicle used</label><select id="lV"><option value="">— select —</option>${V.map(v=>`<option value="${esc(v.id)}" ${p.vehicle_id===v.id?'selected':''}>${esc(v.name)}</option>`).join('')}</select></div><div><label for="lN">Vehicle no.</label><input id="lN" value="${esc(p.vehicle_no||'')}"></div></div>
- <div id="lW"></div><h3 style="font-size:16px;margin:10px 0 6px">Actual count (use as many methods as possible)</h3>
- <div class="cm"><div><span class="mut">A. Production entry qty</span><input id="cA" type="number" value="${esc(p.c_prod??'')}"></div>
- <div><span class="mut">B. Bundle × ${fmt(d.pcs_bundle||0)} + loose</span><div class="flex"><input id="cB1" type="number" placeholder="bundles" value="${esc(p.c_bundles??'')}" style="flex:1"><input id="cB2" type="number" placeholder="loose" value="${esc(p.c_loose??'')}" style="flex:1"></div><b class="big" id="cBo"></b></div>
- <div><span class="mut">C. (Gross − Tare) ÷ ${d.wt?d.wt+' kg':'? kg'}</span><div class="flex"><input id="cC1" type="number" step="0.1" placeholder="gross" value="${esc(p.c_gross??'')}" style="flex:1"><input id="cC2" type="number" step="0.1" placeholder="tare" value="${esc(p.c_tare??'')}" style="flex:1"></div><b class="big" id="cCo"></b></div></div>
- <div id="lM"></div>
- <div class="row" style="margin-top:8px"><div><label for="lF">Final loaded qty = Invoice qty</label><input id="lF" type="number" value="${esc(p.final_qty??'')}"></div><div><label for="lR">Remark</label><input id="lR" value="${esc(p.remark||'')}"></div></div>
- <div class="flex" style="margin-top:12px"><button class="p" id="lS">Lock &amp; Dispatched</button><button id="lD">Save (loading in progress)</button><button id="lX">Close</button></div>`;
- const n=k=>$(k).value===''?null:+$(k).value;
- const upd=()=>{const v=V.find(x=>x.id===$('lV').value);
-  if(v){const c=cap(p.item_code,v),best=V.find(x=>cap(p.item_code,x).n>=p.plan_qty);
-   $('lW').innerHTML=c.nodim?'<div class="info">Item size missing — capacity could not be checked.</div>':c.n>=p.plan_qty?`<div class="ok">${esc(v.name)} fits ${c.est?'~':''}${fmt(c.n)} pcs — full plan will go.</div>`
-   :`<div class="warn">Wrong vehicle! ${esc(v.name)} holds only ${c.est?'~':''}${fmt(c.n)} pcs. ${fmt(p.plan_qty-c.n)} pcs will be left behind.${best?' Right vehicle: '+esc(best.name)+(best.avail?'':' (N/A)'):' 2 trips needed.'}</div>`}else $('lW').innerHTML='';
-  const b=n('cB1')!=null&&d.pcs_bundle>1?n('cB1')*d.pcs_bundle+(n('cB2')||0):null;
-  const wq=n('cC1')!=null&&d.wt>0?Math.round(((n('cC1')||0)-(n('cC2')||0))/d.wt):null;
-  $('cBo').textContent=b!=null?fmt(b):'';$('cCo').textContent=wq!=null?fmt(wq):'';
-  const vals=[['Production',n('cA')],['Bundle',b],['Weight',wq]].filter(x=>x[1]!=null);let h='';
-  if(vals.length){const mx=Math.max(...vals.map(x=>x[1])),mn=Math.min(...vals.map(x=>x[1])),df=mx?(mx-mn)/mx*100:0;
-   h=df>2?`<div class="warn">Counts do not match: ${vals.map(x=>x[0]+' '+fmt(x[1])).join(' · ')} (${df.toFixed(1)}% difference). Recount.</div>`:`<div class="ok">Counts match: ${vals.map(x=>x[0]+' '+fmt(x[1])).join(' · ')}</div>`;
-   if($('lF').value==='')$('lF').placeholder='Suggested: '+(b??n('cA')??wq)}
-  const f=n('lF');if(f!=null&&f!=p.plan_qty)h+=`<div class="info">Final ${fmt(f)} vs plan ${fmt(p.plan_qty)}: ${f>p.plan_qty?'+'+fmt(f-p.plan_qty):fmt(f-p.plan_qty)} — invoice will be for ${fmt(f)}.</div>`;
-  $('lM').innerHTML=h};
- $('dlgB').oninput=upd;upd();
- const rec=s=>({id:p.id,status:s,vehicle_id:$('lV').value||null,vehicle_no:$('lN').value.trim(),c_prod:n('cA'),c_bundles:n('cB1'),c_loose:n('cB2'),c_gross:n('cC1'),c_tare:n('cC2'),final_qty:n('lF'),remark:$('lR').value.trim(),by:ME});
- $('lX').onclick=()=>$('dlg').close();
- $('lD').onclick=()=>needPin(async()=>{await w('dsp_save_load',{p:rec('Loading')});$('dlg').close();loadDay($('dt2').value)});
- $('lS').onclick=()=>{if(n('lF')==null||!$('lV').value){$('lM').insertAdjacentHTML('afterbegin','<div class="warn">Enter both vehicle and final qty.</div>');return}
-  needPin(async()=>{await w('dsp_save_load',{p:rec('Dispatched')});$('dlg').close();loadDay($('dt2').value)})};
+function itemFromPlan(p){const d=dimOf(p.item_code)||{},it=DAY.items[p.item_code]||{};
+ return{plan_id:p.id,item_code:p.item_code,name:p.item_name||it.name||'',plan:+p.plan_qty,qpb:+(it.dim?.qty_per_bundle)||10,wt:d.wt||0,rows:[Array(LN).fill('')],loose:'',bundles:0,qty:0}}
+function newSheet(){
+ const custs=[...new Set(DAY.plans.filter(p=>p.status!=='Dispatched').map(p=>p.customer))];
+ $('dlgB').innerHTML=`<h2 style="font-size:21px">New loading sheet</h2><div class="row" style="margin-top:10px"><div><label for="nsC">Customer</label><input id="nsC" list="nsL"><datalist id="nsL">${custs.map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div></div>
+ <p class="mut">All planned items of this customer for the date are added. You can add more items inside the sheet.</p><div class="flex"><button class="p" id="nsOk">Start</button><button id="nsX">Cancel</button></div>`;
+ $('nsX').onclick=()=>$('dlg').close();
+ $('nsOk').onclick=()=>{const c=$('nsC').value.trim();if(!c)return;
+  SH={id:null,sheet_date:$('dt2').value,customer:c,vehicle_id:'',vehicle_no:'',transporter:'',freight:'',in_time:'',out_time:'',weighment_kg:'',checks:{},incharge:ME,driver:'',driver_phone:'',status:'Loading',
+   items:DAY.plans.filter(p=>p.customer===c&&p.status==='Planned').map(itemFromPlan)};
+  sheetDlg()};
  $('dlg').showModal();
 }
-
+function calcItem(it){it.bundles=it.rows.flat().reduce((s,x)=>s+(+x||0),0);it.qty=it.bundles*(+it.qpb||0)+(+it.loose||0);return it}
+function sheetTotals(){const v=V.find(x=>x.id===SH.vehicle_id);let kg=0,f=0;
+ SH.items.forEach(i=>{calcItem(i);kg+=i.qty*(+i.wt||0);if(v){const c=cap(i.item_code,v);f+=c.space?i.qty/c.space:0}});
+ const w=+SH.weighment_kg||0,diff=w&&kg?(w-kg)/kg*100:null;
+ $('shT').innerHTML=`<div class="kpi" style="margin:0"><div><span class="mut">Total qty</span><b>${fmt(SH.items.reduce((s,i)=>s+i.qty,0))}</b></div><div><span class="mut">Total bundles</span><b>${fmt(SH.items.reduce((s,i)=>s+i.bundles,0))}</b></div><div><span class="mut">Loading slip wt</span><b>${fmt(Math.round(kg))} kg</b></div><div><span class="mut">Difference</span><b style="color:${diff!=null&&Math.abs(diff)>2?'var(--red)':'inherit'}">${diff==null?'—':diff.toFixed(1)+'%'}</b></div>${v?`<div><span class="mut">${esc(v.name)} used</span><b style="color:${f>1?'var(--red)':'inherit'}">~${Math.round(f*100)}%</b></div>`:''}</div>
+ ${diff!=null&&Math.abs(diff)>2?'<div class="warn">Weighment differs from loading slip weight by more than 2% — recount before invoice.</div>':''}${f>1?'<div class="warn">This vehicle is too small for this load — some quantity will be left behind.</div>':''}`;
+ SH.items.forEach((i,k)=>{const e=$('it'+k);if(!e)return;const d=i.qty-i.plan;
+  e.innerHTML=`Bundles <b>${fmt(i.bundles)}</b> × ${fmt(i.qpb)} + ${fmt(+i.loose||0)} loose = <b>${fmt(i.qty)} pcs</b> · ${fmt(Math.round(i.qty*(+i.wt||0)))} kg${i.plan_id?` · Plan ${fmt(i.plan)} <b style="color:${d<0?'var(--red)':d>0?'var(--amb)':'var(--g)'}">${d===0?'✓':(d>0?'+':'')+fmt(d)}</b>`:''}`;
+  i.rows.forEach((r,ri)=>{const c=$('rt'+k+'_'+ri);if(c)c.textContent=fmt(r.reduce((s,x)=>s+(+x||0),0))})});
+}
+function sheetDlg(){
+ const h=SH,inp=(f,l,t='text')=>`<div><label for="sh_${f}">${l}</label><input id="sh_${f}" data-hf="${f}" type="${t}" value="${esc(h[f]??'')}"></div>`;
+ $('dlgB').innerHTML=`<div class="flex" style="justify-content:space-between"><h2 style="font-size:21px">Vehicle Loading Sheet ${h.id?'#'+h.id:''}</h2><span class="tag ${esc(h.status)}">${esc(h.status)}</span></div>
+ <div class="row" style="margin-top:8px">${inp('customer','Customer')}${inp('sheet_date','Date','date')}<div><label for="sh_vehicle_id">Vehicle feet</label><select id="sh_vehicle_id" data-hf="vehicle_id"><option value="">— select —</option>${V.map(v=>`<option value="${esc(v.id)}" ${h.vehicle_id===v.id?'selected':''}>${esc(v.name)}</option>`).join('')}</select></div>${inp('vehicle_no','Vehicle no.')}${inp('transporter','Transport name')}${inp('freight','Freight Rs','number')}${inp('in_time','In time')}${inp('out_time','Out time')}</div>
+ <div id="shI"></div>
+ <div class="flex" style="margin:8px 0"><select id="shAdd" style="flex:1"><option value="">+ Add another planned item…</option>${DAY.plans.filter(p=>p.status==='Planned'&&!h.items.some(i=>i.plan_id===p.id)).map(p=>`<option value="${p.id}">${esc(p.item_code)} · ${esc(p.customer)} · ${fmt(p.plan_qty)}</option>`).join('')}</select></div>
+ <div class="row">${inp('weighment_kg','Weighment weight (kg)','number')}${inp('incharge','Loading incharge')}${inp('driver','Driver')}${inp('driver_phone','Driver phone','tel')}</div>
+ <div class="flex" style="margin:8px 0">${['total','weight','photo'].map(c=>`<label class="flex" style="color:var(--ink);font-size:15px"><input type="checkbox" data-ck="${c}" ${h.checks?.[c]?'checked':''} style="width:22px;min-height:22px"> ${c[0].toUpperCase()+c.slice(1)} check</label>`).join('')}</div>
+ <div id="shT"></div>
+ <div class="flex" style="margin-top:12px"><button class="p" id="shLock">Lock &amp; Dispatched</button><button id="shSave">Save</button><button id="shPrint">Print</button><button id="shX">Close</button>${h.id?'<button class="d" id="shDel">Delete</button>':''}</div>`;
+ const drawItems=()=>{$('shI').innerHTML=h.items.map((i,k)=>`<div class="cust" style="margin-top:10px"><div class="flex" style="justify-content:space-between"><div><b>${esc(i.item_code)}</b> <span class="mut">${esc(i.name)}</span></div><button class="d" data-rmi="${k}" aria-label="Remove item">×</button></div>
+  <div class="row" style="margin:6px 0"><div><label>Qty / bundle</label><input type="number" data-k="${k}" data-f="qpb" value="${esc(i.qpb)}"></div><div><label>Kg / pc</label><input type="number" step="0.001" data-k="${k}" data-f="wt" value="${esc(i.wt)}"></div><div><label>Loose pcs</label><input type="number" data-k="${k}" data-f="loose" value="${esc(i.loose)}"></div></div>
+  <div class="scroll"><table><thead><tr>${Array.from({length:LN},(_,j)=>`<th class="n">L${j+1}</th>`).join('')}<th class="n">Total</th></tr></thead><tbody>${i.rows.map((r,ri)=>`<tr>${r.map((x,j)=>`<td style="padding:3px"><input type="number" inputmode="numeric" data-k="${k}" data-r="${ri}" data-c="${j}" value="${esc(x)}" style="min-width:58px;text-align:right" aria-label="Line ${j+1}"></td>`).join('')}<td class="n" id="rt${k}_${ri}"></td></tr>`).join('')}</tbody></table></div>
+  <button data-addr="${k}" style="margin-top:4px">+ Row</button><div class="mut" id="it${k}" style="margin-top:6px"></div></div>`).join('')||'<p class="mut">No items. Add a planned item below.</p>';sheetTotals()};
+ drawItems();
+ $('dlgB').oninput=e=>{const t=e.target;
+  if(t.dataset.hf){h[t.dataset.hf]=t.value}
+  else if(t.dataset.ck){h.checks={...h.checks,[t.dataset.ck]:t.checked}}
+  else if(t.dataset.r!=null){h.items[t.dataset.k].rows[t.dataset.r][t.dataset.c]=t.value}
+  else if(t.dataset.f){h.items[t.dataset.k][t.dataset.f]=t.value}
+  sheetTotals()};
+ $('dlgB').onchange=e=>{if(e.target.id==='shAdd'&&e.target.value){const p=DAY.plans.find(x=>x.id==e.target.value);h.items.push(itemFromPlan(p));sheetDlg()}};
+ $('dlgB').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.addr!=null){h.items[b.dataset.addr].rows.push(Array(LN).fill(''));drawItems()}
+  if(b.dataset.rmi!=null){h.items.splice(+b.dataset.rmi,1);drawItems()}};
+ const save=st_=>needPin(async()=>{if(!$('dlg').open)$('dlg').showModal();h.status=st_;h.items.forEach(calcItem);
+  const id=await w('dsp_save_sheet',{p:{...h,by:ME}});h.id=id;await loadDay($('dt2').value);if(st_==='Dispatched'){$('dlg').close();renderLoad()}else sheetDlg()});
+ $('shSave').onclick=()=>save(h.status==='Dispatched'?'Dispatched':'Loading');
+ $('shLock').onclick=()=>{if(!h.vehicle_id||!h.vehicle_no||!h.items.length){$('shT').insertAdjacentHTML('afterbegin','<div class="warn">Select vehicle feet, enter vehicle no. and at least one item.</div>');return}save('Dispatched')};
+ $('shX').onclick=()=>{$('dlg').close();renderLoad()};
+ $('shPrint').onclick=printSheet;
+ if(h.id)$('shDel').onclick=()=>needPin(async()=>{await w('dsp_del_sheet',{p_id:h.id});$('dlg').close();await loadDay($('dt2').value);renderLoad()});
+ if(!$('dlg').open)$('dlg').showModal();
+}
+function printSheet(){const h=SH,v=V.find(x=>x.id===h.vehicle_id);let kg=0;h.items.forEach(i=>{calcItem(i);kg+=i.qty*(+i.wt||0)});
+ const w=+h.weighment_kg||0;
+ $('prt').innerHTML=`<h2>VEHICLE LOADING SHEET</h2><table class="pt"><tr><td>Customer: <b>${esc(h.customer)}</b></td><td>Date: <b>${esc(h.sheet_date)}</b></td><td>Vehicle: <b>${esc(h.vehicle_no)}</b> (${esc(v?.name||'')})</td><td>Freight: Rs ${esc(h.freight||'')}</td></tr></table>
+ <table class="pt"><thead><tr><th>S.No</th><th>Product</th>${Array.from({length:LN},(_,j)=>`<th>LINE ${j+1}</th>`).join('')}<th>TOTAL</th></tr></thead><tbody>${h.items.map((i,k)=>i.rows.map((r,ri)=>`<tr><td>${ri?'':k+1}</td><td>${ri?'':esc(i.item_code)}</td>${r.map(x=>`<td>${esc(x)}</td>`).join('')}<td>${r.reduce((s,x)=>s+(+x||0),0)||''}</td></tr>`).join('')).join('')}</tbody></table>
+ <table class="pt"><thead><tr><th>S.No</th><th>Product</th><th>No of bundles</th><th>Total qty</th><th>Weight / unit (kg)</th><th>Total weight (kg)</th></tr></thead><tbody>${h.items.map((i,k)=>`<tr><td>${k+1}</td><td>${esc(i.item_code)}</td><td>${fmt(i.bundles)} × ${fmt(i.qpb)}${+i.loose?' + '+fmt(i.loose):''}</td><td>${fmt(i.qty)}</td><td>${esc(i.wt)}</td><td>${fmt(Math.round(i.qty*(+i.wt||0)))}</td></tr>`).join('')}</tbody></table>
+ <table class="pt"><tr><td>Invoice No: ____________</td><td>Loading slip weight: <b>${fmt(Math.round(kg))} kg</b></td></tr><tr><td>In time: ${esc(h.in_time)} &nbsp; Out time: ${esc(h.out_time)}</td><td>Weighment weight: <b>${w?fmt(w)+' kg':''}</b></td></tr>
+ <tr><td>Transport: ${esc(h.transporter)}</td><td>Difference: <b>${w&&kg?((w-kg)/kg*100).toFixed(1)+' %':''}</b></td></tr><tr><td>Vehicle feet: ${esc(v?.name||'')}</td><td>Total ${h.checks?.total?'☑':'☐'} Weight ${h.checks?.weight?'☑':'☐'} Photo ${h.checks?.photo?'☑':'☐'}</td></tr></table>
+ <table class="pt sig"><tr><td>${esc(h.incharge)}<br>LOADING INCHARGE</td><td>${esc(h.driver)} ${esc(h.driver_phone)}<br>DRIVER</td><td><br>ACCOUNTS</td></tr></table>`;
+ try{window.print()}catch(e){alertBox('Print not available')}
+}
 /* ---------- REPORT ---------- */
 async function renderRep(){
  let R;try{R=await rpc('dsp_report',{p_from:$('r1').value,p_to:$('r2').value})}catch(e){st(e.message,1);return}
@@ -232,11 +271,11 @@ async function renderItem(){
   return`<div class="cust"><div><span class="tag ${esc(it.ptype)}">${esc(it.ptype||'?')}</span> <b>${esc(c)}</b> · ${esc(it.customer||'')}${d.est?' <span class="tag">~ estimate</span>':sv.l_mm?' <span class="tag Dispatched">saved</span>':''}<div class="mut">${esc(it.name||'')}</div></div>
   <div class="row" style="margin-top:6px">${[['l_mm','L mm'],['w_mm','W mm'],['h_mm','H mm']].map(([f,l])=>`<div><label>${l}</label><input type="number" step="0.1" id="i${i}${f}" value="${esc(d[f]??'')}"></div>`).join('')}
   <div><label>Kg / pc${it.bom_kg?' (BOM '+esc(it.bom_kg)+')':''}</label><input type="number" step="0.001" id="i${i}wt_kg" value="${esc(sv.wt_kg??it.bom_kg??'')}"></div>
-  <div><label>Pcs / bundle</label><input type="number" id="i${i}pcs_bundle" value="${esc(sv.pcs_bundle??1)}"></div><div><button class="p" data-si="${i}" style="width:100%">Save</button></div></div>
+  <div><label>Pcs / bundle (for size)</label><input type="number" id="i${i}pcs_bundle" value="${esc(sv.pcs_bundle??1)}"></div><div><label>Qty / bundle (loading)</label><input type="number" id="i${i}qty_per_bundle" value="${esc(sv.qty_per_bundle??10)}"></div><div><button class="p" data-si="${i}" style="width:100%">Save</button></div></div>
   <p class="mut" style="margin:4px 0 0">Pcs/bundle 1 = L×W×H of one piece (H = thickness). For bundles, enter L×W×H of the whole bundle.</p></div>`}).join(''):'<div class="card">No items in today\'s plan. Search above.</div>';
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-si]');if(!b)return;const i=b.dataset.si,c=ITEMS[i],g=f=>{const v=$('i'+i+f).value;return v===''?null:+v};
- needPin(async()=>{await w('dsp_save_item',{p:{item_code:c,l_mm:g('l_mm'),w_mm:g('w_mm'),h_mm:g('h_mm'),wt_kg:g('wt_kg'),pcs_bundle:g('pcs_bundle')||1,by:ME}});b.textContent='✓ Saved';const inf=await rpc('dsp_item_info',{p_codes:[c]});Object.assign(DAY.items,inf)})});
+ needPin(async()=>{await w('dsp_save_item',{p:{item_code:c,l_mm:g('l_mm'),w_mm:g('w_mm'),h_mm:g('h_mm'),wt_kg:g('wt_kg'),pcs_bundle:g('pcs_bundle')||1,qty_per_bundle:g('qty_per_bundle')||10,by:ME}});b.textContent='✓ Saved';const inf=await rpc('dsp_item_info',{p_codes:[c]});Object.assign(DAY.items,inf)})});
 
 /* ---------- VEHICLES ---------- */
 function renderVeh(){
@@ -248,16 +287,17 @@ $('vAdd').onclick=()=>needPin(async()=>{await w('dsp_save_vehicle',{p:{id:'v'+Da
 
 /* ---------- wiring ---------- */
 let tab='plan';
-function render(){({plan:renderPlan,load:renderLoad,rep:()=>{},item:()=>{},veh:renderVeh})[tab]()}
+function render(){if($('dlg').open)return;({plan:renderPlan,load:renderLoad,rep:()=>{},item:()=>{},veh:renderVeh})[tab]()}
 $('nav').onclick=e=>{const t=e.target.dataset.t;if(!t)return;tab=t;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));document.querySelectorAll('.tab').forEach(s=>s.classList.toggle('hide',s.id!==t));
  if(t==='rep')renderRep();else if(t==='item')renderItem();else render()};
 const T=ymd(new Date());$('dt').value=$('dt2').value=$('r2').value=T;$('r1').value=addD(T,-7);
 $('dt').onchange=()=>{$('dt2').value=$('dt').value;loadDay($('dt').value)};$('dt2').onchange=()=>{$('dt').value=$('dt2').value;loadDay($('dt2').value)};
 $('rGo').onclick=renderRep;$('iGo').onclick=renderItem;$('iQ').onkeydown=e=>{if(e.key==='Enter')renderItem()};
 $('rdyBtn').onclick=readyDlg;$('manBtn').onclick=manDlg;
-document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.ep)editPlan(b.dataset.ep);if(b.dataset.ld)loadDlg(b.dataset.ld);
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.ep)editPlan(b.dataset.ep);if(b.dataset.sh){SH=JSON.parse(JSON.stringify(SHEETS.find(x=>x.id==b.dataset.sh)));SH.items.forEach(i=>{if(!i.rows?.length)i.rows=[Array(LN).fill('')]});sheetDlg()}
  if(b.dataset.dv)needPin(async()=>{await w('dsp_save_vehicle',{p:{id:b.dataset.dv,delete:true}});boot()})});
 async function boot(){try{V=(await rpc('dsp_boot')).vehicles||[]}catch(e){st(e.message,1)}render()}
+$('dlg').addEventListener('close',()=>setTimeout(render,0));
 boot().then(()=>loadDay(T));
 setInterval(()=>{if(!$('dlg').open&&!document.hidden&&(tab==='plan'||tab==='load'))loadDay($('dt').value)},60000);
 }
