@@ -210,7 +210,7 @@ function sheetTotals(){const v=V.find(x=>x.id===SH.vehicle_id);let kg=0,f=0;
 function sheetDlg(){
  const h=SH,inp=(f,l,t='text')=>`<div><label for="sh_${f}">${l}</label><input id="sh_${f}" data-hf="${f}" type="${t}" value="${esc(h[f]??'')}"></div>`;
  $('dlgB').innerHTML=`<div class="flex" style="justify-content:space-between"><h2 style="font-size:21px">Vehicle Loading Sheet ${h.id?'#'+h.id:''}</h2><span class="tag ${esc(h.status)}">${esc(h.status)}</span></div>
- <div class="row" style="margin-top:8px">${inp('customer','Customer')}${inp('sheet_date','Date','date')}<div><label for="sh_vehicle_id">Vehicle feet</label><select id="sh_vehicle_id" data-hf="vehicle_id"><option value="">— select —</option>${V.map(v=>`<option value="${esc(v.id)}" ${h.vehicle_id===v.id?'selected':''}>${esc(v.name)}</option>`).join('')}</select></div>${inp('vehicle_no','Vehicle no.')}${inp('transporter','Transport name')}${inp('freight','Freight Rs','number')}${inp('in_time','In time')}${inp('out_time','Out time')}</div>
+ <div class="row" style="margin-top:8px">${inp('customer','Customer')}${inp('sheet_date','Date','date')}<div><label for="sh_vehicle_id">Vehicle feet</label><select id="sh_vehicle_id" data-hf="vehicle_id"><option value="">— select —</option>${V.map(v=>`<option value="${esc(v.id)}" ${h.vehicle_id===v.id?'selected':''}>${esc(v.name)}</option>`).join('')}</select></div>${inp('vehicle_no','Vehicle no.')}${inp('transporter','Transport name')}${inp('freight','Freight Rs','number')}<div><label for="sh_in_time">In time</label><div class="flex" style="flex-wrap:nowrap"><input id="sh_in_time" data-hf="in_time" type="time" value="${esc(h.in_time??'')}" style="flex:1"><button type="button" data-now="in_time">Now</button></div></div><div><label for="sh_out_time">Out time</label><div class="flex" style="flex-wrap:nowrap"><input id="sh_out_time" data-hf="out_time" type="time" value="${esc(h.out_time??'')}" style="flex:1"><button type="button" data-now="out_time">Now</button></div></div></div>
  <div id="shI"></div>
  <div class="flex" style="margin:8px 0"><select id="shAdd" style="flex:1"><option value="">+ Add another planned item…</option>${DAY.plans.filter(p=>p.status==='Planned'&&!h.items.some(i=>i.plan_id===p.id)).map(p=>`<option value="${p.id}">${esc(p.item_code)} · ${esc(p.customer)} · ${fmt(p.plan_qty)}</option>`).join('')}</select></div>
  <div class="row">${inp('weighment_kg','Weighment weight (kg)','number')}${inp('incharge','Loading incharge')}${inp('driver','Driver')}${inp('driver_phone','Driver phone','tel')}</div>
@@ -230,6 +230,7 @@ function sheetDlg(){
   sheetTotals()};
  $('dlgB').onchange=e=>{if(e.target.id==='shAdd'&&e.target.value){const p=DAY.plans.find(x=>x.id==e.target.value);h.items.push(itemFromPlan(p));sheetDlg()}};
  $('dlgB').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.now){const d=new Date(),v=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');h[b.dataset.now]=v;$('sh_'+b.dataset.now).value=v}
   if(b.dataset.addr!=null){h.items[b.dataset.addr].rows.push(Array(LN).fill(''));drawItems()}
   if(b.dataset.rmi!=null){h.items.splice(+b.dataset.rmi,1);drawItems()}};
  const save=st_=>needPin(async()=>{if(!$('dlg').open)$('dlg').showModal();h.status=st_;h.items.forEach(calcItem);
