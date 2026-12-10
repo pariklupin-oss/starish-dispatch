@@ -2,6 +2,10 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Starish Dispatch</title>
 <meta name="theme-color" content="#00a862">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#07130d);--ink:light-dark(#0b0b10,#e8f3ec);--mut:light-dark(#5b6168,#9fb3a7);--g:#00a862;--mist:light-dark(#eafaf2,#0f2219);--line:light-dark(#dfe4e1,#1f3a2c);--red:#d6452f;--amb:#c98a00}
@@ -298,6 +302,7 @@ $('rdyBtn').onclick=readyDlg;$('manBtn').onclick=manDlg;
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.ep)editPlan(b.dataset.ep);if(b.dataset.sh){SH=JSON.parse(JSON.stringify(SHEETS.find(x=>x.id==b.dataset.sh)));SH.items.forEach(i=>{if(!i.rows?.length)i.rows=[Array(LN).fill('')]});sheetDlg()}
  if(b.dataset.dv)needPin(async()=>{await w('dsp_save_vehicle',{p:{id:b.dataset.dv,delete:true}});boot()})});
 async function boot(){try{V=(await rpc('dsp_boot')).vehicles||[]}catch(e){st(e.message,1)}render()}
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 $('dlg').addEventListener('close',()=>setTimeout(render,0));
 boot().then(()=>loadDay(T));
 setInterval(()=>{if(!$('dlg').open&&!document.hidden&&(tab==='plan'||tab==='load'))loadDay($('dt').value)},60000);
