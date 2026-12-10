@@ -47,7 +47,7 @@ dialog{border:0;border-radius:14px;padding:0;max-width:680px;width:calc(100% - 1
 <nav id="nav"><button data-t="plan" class="on">1. Planning</button><button data-t="load">2. Loading</button><button data-t="rep">3. Plan vs Actual</button><button data-t="item">4. Item Size</button><button data-t="veh">5. Vehicles</button></nav>
 
 <section id="plan" class="band tab">
-<div class="row" style="margin-bottom:10px"><div><label for="dt">Dispatch date</label><input type="date" id="dt"></div><div><button class="p" id="rdyBtn" style="width:100%">+ Add jobs from Production V3</button></div><div><button id="manBtn" style="width:100%">+ Add by item search</button></div></div>
+<div class="row" style="margin-bottom:10px"><div><label for="dt">Dispatch date</label><input type="date" id="dt"></div><div><button class="p" id="rdyBtn" style="width:100%">+ Add jobs from Production V3</button></div><div><button id="fgBtn" style="width:100%">+ Add from FG stock</button></div><div><button id="manBtn" style="width:100%">+ Add by item search</button></div></div>
 <div id="kp" class="kpi"></div><div id="plist"></div>
 </section>
 <section id="load" class="band tab hide">
@@ -142,7 +142,7 @@ function renderPlan(){
   ${sg&&sg.trips?`<div class="bar"><i style="width:${pct.toFixed(0)}%"></i></div><div class="mut">Vehicle ~${pct.toFixed(0)}% full · ${fmt(Math.round(sg.kg))} kg</div>`:''}
   ${sg&&!sg.v.avail?`<div class="warn">${esc(sg.v.name)} is not available today — a smaller vehicle will not carry the full quantity.</div>`:''}
   ${nod.length?`<div class="warn">${nod.length} item(s) have no size — enter it in the Item Size tab.</div>`:est.length?`<div class="info">${est.length} item(s) have an estimated size — please confirm.</div>`:''}
-  <table><tbody>${lines.map(p=>`<tr><td><span class="tag ${esc(p.ptype||it(p.item_code).ptype)}">${esc(p.ptype||it(p.item_code).ptype||'?')}</span> <b>${esc(p.item_code)}</b> <span class="mut">${esc(p.wo?'WO '+p.wo:'')}</span><div class="mut">${esc(p.item_name||it(p.item_code).name)}</div></td><td class="n"><b>${fmt(p.plan_qty)}</b></td><td><span class="tag ${esc(p.status)}">${esc(p.status)}</span></td><td class="n"><button data-ep="${p.id}">Edit</button></td></tr>`).join('')}</tbody></table></div>`}).join('')
+  <table><tbody>${lines.map(p=>`<tr><td><span class="tag ${esc(p.ptype||it(p.item_code).ptype)}">${esc(p.ptype||it(p.item_code).ptype||'?')}</span> <span class="tag">${p.src==='FG'?'FG stock':'Production'}</span> <b>${esc(p.item_code)}</b> <span class="mut">${esc(p.wo?'WO '+p.wo:'')}</span>${it(p.item_code).fg?` <span class="mut">· FG ${fmt(it(p.item_code).fg)}</span>`:''}<div class="mut">${esc(p.item_name||it(p.item_code).name)}</div></td><td class="n"><b>${fmt(p.plan_qty)}</b></td><td><span class="tag ${esc(p.status)}">${esc(p.status)}</span></td><td class="n"><button data-ep="${p.id}">Edit</button></td></tr>`).join('')}</tbody></table></div>`}).join('')
  :'<div class="card">No plan for this date. Tap "+ Add jobs from Production V3".</div>';
 }
 async function readyDlg(){
@@ -156,6 +156,18 @@ async function readyDlg(){
  $('rX').onclick=()=>$('dlg').close();$('rf').oninput=()=>draw($('rf').value);draw('');
  $('rdl').onclick=e=>{const b=e.target.closest('[data-ad]');if(!b)return;const r=rows[+b.dataset.ad],qty=+$(b.dataset.qi).value;if(!qty)return;
   needPin(async()=>{if(!$('dlg').open)$('dlg').showModal();await w('dsp_save_plan',{p:{plan_date:d,wo:r.wo,jc:r.jc,item_code:r.item,item_name:r.model,customer:r.customer,ptype:r.ptype,plan_qty:qty,by:ME}});r.planned+=qty;b.textContent='✓ Added';b.disabled=true;await loadDay(d)})};
+}
+async function fgDlg(){
+ const d=$('dt').value;$('dlgB').innerHTML='<p>Loading FG stock…</p>';$('dlg').showModal();
+ let rows=[];try{rows=await rpc('dsp_fg_stock')}catch(e){$('dlgB').innerHTML='<div class="warn">'+esc(e.message)+'</div>';return}
+ const draw=f=>{const q=f.toLowerCase();const rs=rows.filter(r=>(r.item+' '+r.customer+' '+r.name).toLowerCase().includes(q)).slice(0,80);
+  $('fgl').innerHTML=rs.length?rs.map(r=>{const i=rows.indexOf(r),free=Math.max(0,r.stock-r.planned);return`<div class="cust"><span class="tag ${esc(r.ptype)}">${esc(r.ptype||'?')}</span> <span class="tag">FG</span> <b>${esc(r.item)}</b> · ${esc(r.customer)}<div class="mut">${esc(r.name)}</div><div class="mut">FG stock <b>${fmt(r.stock)}</b>${r.planned?` · already planned ${fmt(r.planned)}`:''}</div>
+  <div class="flex" style="margin-top:6px"><input type="number" id="fq${i}" value="${free}" style="width:120px" aria-label="Qty"><button class="p" data-fa="${i}">Add</button></div></div>`}).join(''):'<p class="mut">No FG stock found.</p>'};
+ $('dlgB').innerHTML=`<div class="flex" style="justify-content:space-between"><h2 style="font-size:21px">FG store stock</h2><button id="fX">Close</button></div><p class="mut">Live stock from the FG Store system.</p><input id="ff" placeholder="Search customer / item" style="margin-bottom:10px"><div id="fgl"></div>`;
+ $('fX').onclick=()=>$('dlg').close();$('ff').oninput=()=>draw($('ff').value);draw('');
+ $('fgl').onclick=e=>{const b=e.target.closest('[data-fa]');if(!b)return;const r=rows[+b.dataset.fa],qty=+$('fq'+b.dataset.fa).value;if(!qty)return;
+  if(qty>r.stock-r.planned&&!b.dataset.ok){b.dataset.ok=1;b.textContent='Qty > free stock — tap again';return}
+  needPin(async()=>{if(!$('dlg').open)$('dlg').showModal();await w('dsp_save_plan',{p:{plan_date:d,item_code:r.item,item_name:r.name,customer:r.customer,ptype:r.ptype,plan_qty:qty,src:'FG',by:ME}});r.planned+=qty;b.textContent='✓ Added';b.disabled=true;await loadDay(d)})};
 }
 function manDlg(){
  $('dlgB').innerHTML=`<div class="flex" style="justify-content:space-between"><h2 style="font-size:21px">Item search</h2><button id="mX">Close</button></div><div class="flex" style="margin:10px 0"><input id="mq" placeholder="Item code / name / customer / invoice no." style="flex:1"><button id="mg">Search</button></div><div id="ml"></div>`;
@@ -221,7 +233,7 @@ function sheetDlg(){
  <div class="flex" style="margin:8px 0">${['total','weight','photo'].map(c=>`<label class="flex" style="color:var(--ink);font-size:15px"><input type="checkbox" data-ck="${c}" ${h.checks?.[c]?'checked':''} style="width:22px;min-height:22px"> ${c[0].toUpperCase()+c.slice(1)} check</label>`).join('')}</div>
  <div id="shT"></div>
  <div class="flex" style="margin-top:12px"><button class="p" id="shLock">Lock &amp; Dispatched</button><button id="shSave">Save</button><button id="shPrint">Print</button><button id="shX">Close</button>${h.id?'<button class="d" id="shDel">Delete</button>':''}</div>`;
- const drawItems=()=>{$('shI').innerHTML=h.items.map((i,k)=>`<div class="cust" style="margin-top:10px"><div class="flex" style="justify-content:space-between"><div><b>${esc(i.item_code)}</b> <span class="mut">${esc(i.name)}</span>${(()=>{const iv=DAY.inv.filter(x=>x.item===i.item_code);return iv.length?`<div class="mut">ERP invoice: ${iv.map(x=>`<b>${esc(x.inv)}</b> (${fmt(x.qty)})`).join(', ')}</div>`:''})()}</div><button class="d" data-rmi="${k}" aria-label="Remove item">×</button></div>
+ const drawItems=()=>{$('shI').innerHTML=h.items.map((i,k)=>`<div class="cust" style="margin-top:10px"><div class="flex" style="justify-content:space-between"><div><b>${esc(i.item_code)}</b> <span class="mut">${esc(i.name)}${DAY.items[i.item_code]?.fg?' · FG stock '+fmt(DAY.items[i.item_code].fg):''}</span>${(()=>{const iv=DAY.inv.filter(x=>x.item===i.item_code);return iv.length?`<div class="mut">ERP invoice: ${iv.map(x=>`<b>${esc(x.inv)}</b> (${fmt(x.qty)})`).join(', ')}</div>`:''})()}</div><button class="d" data-rmi="${k}" aria-label="Remove item">×</button></div>
   <div class="row" style="margin:6px 0"><div><label>Qty / bundle</label><input type="number" data-k="${k}" data-f="qpb" value="${esc(i.qpb)}"></div><div><label>Kg / pc</label><input type="number" step="0.001" data-k="${k}" data-f="wt" value="${esc(i.wt)}"></div><div><label>Loose pcs</label><input type="number" data-k="${k}" data-f="loose" value="${esc(i.loose)}"></div></div>
   <div class="scroll"><table><thead><tr>${Array.from({length:LN},(_,j)=>`<th class="n">L${j+1}</th>`).join('')}<th class="n">Total</th></tr></thead><tbody>${i.rows.map((r,ri)=>`<tr>${r.map((x,j)=>`<td style="padding:3px"><input type="number" inputmode="numeric" data-k="${k}" data-r="${ri}" data-c="${j}" value="${esc(x)}" style="min-width:58px;text-align:right" aria-label="Line ${j+1}"></td>`).join('')}<td class="n" id="rt${k}_${ri}"></td></tr>`).join('')}</tbody></table></div>
   <button data-addr="${k}" style="margin-top:4px">+ Row</button><div class="mut" id="it${k}" style="margin-top:6px"></div></div>`).join('')||'<p class="mut">No items. Add a planned item below.</p>';sheetTotals()};
@@ -299,7 +311,7 @@ $('nav').onclick=e=>{const t=e.target.dataset.t;if(!t)return;tab=t;document.quer
 const T=ymd(new Date());$('dt').value=$('dt2').value=$('r2').value=T;$('r1').value=addD(T,-7);
 $('dt').onchange=()=>{$('dt2').value=$('dt').value;loadDay($('dt').value)};$('dt2').onchange=()=>{$('dt').value=$('dt2').value;loadDay($('dt2').value)};
 $('rGo').onclick=renderRep;$('iGo').onclick=renderItem;$('iQ').onkeydown=e=>{if(e.key==='Enter')renderItem()};
-$('rdyBtn').onclick=readyDlg;$('manBtn').onclick=manDlg;
+$('rdyBtn').onclick=readyDlg;$('fgBtn').onclick=fgDlg;$('manBtn').onclick=manDlg;
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.ep)editPlan(b.dataset.ep);if(b.dataset.sh){SH=JSON.parse(JSON.stringify(SHEETS.find(x=>x.id==b.dataset.sh)));SH.items.forEach(i=>{if(!i.rows?.length)i.rows=[Array(LN).fill('')]});sheetDlg()}
  if(b.dataset.dv)needPin(async()=>{await w('dsp_save_vehicle',{p:{id:b.dataset.dv,delete:true}});boot()})});
 async function boot(){try{V=(await rpc('dsp_boot')).vehicles||[]}catch(e){st(e.message,1)}render()}
