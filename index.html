@@ -38,28 +38,28 @@ dialog{border:0;border-radius:14px;padding:0;max-width:680px;width:calc(100% - 1
 @media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding:8px 0;border-bottom:1px solid var(--line)}.stack td{border:0;padding:2px 0;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--mut)}.stack td:empty{display:none}}
 </style></head><body>
 <header><div class="band"><h1>Starish Dispatch</h1><span id="st"></span></div></header>
-<nav id="nav"><button data-t="plan" class="on">1. Planning</button><button data-t="load">2. Loading</button><button data-t="rep">3. Plan vs Actual</button><button data-t="item">4. Item size</button><button data-t="veh">5. Vehicles</button></nav>
+<nav id="nav"><button data-t="plan" class="on">1. Planning</button><button data-t="load">2. Loading</button><button data-t="rep">3. Plan vs Actual</button><button data-t="item">4. Item Size</button><button data-t="veh">5. Vehicles</button></nav>
 
 <section id="plan" class="band tab">
-<div class="row" style="margin-bottom:10px"><div><label for="dt">Dispatch date</label><input type="date" id="dt"></div><div><button class="p" id="rdyBtn" style="width:100%">+ Production V3 se job jodo</button></div><div><button id="manBtn" style="width:100%">+ Item search se jodo</button></div></div>
+<div class="row" style="margin-bottom:10px"><div><label for="dt">Dispatch date</label><input type="date" id="dt"></div><div><button class="p" id="rdyBtn" style="width:100%">+ Add jobs from Production V3</button></div><div><button id="manBtn" style="width:100%">+ Add by item search</button></div></div>
 <div id="kp" class="kpi"></div><div id="plist"></div>
 </section>
 <section id="load" class="band tab hide">
 <div class="row" style="margin-bottom:10px"><div><label for="dt2">Date</label><input type="date" id="dt2"></div></div>
-<p class="mut">Line pe "Load karo" dabao → lagi hui gaadi chuno → asli ginti bharo → Lock. Invoice isi locked qty ki banegi.</p>
+<p class="mut">Tap "Load" on a line → select the vehicle used → enter the actual count → Lock. The invoice must be made for this locked quantity.</p>
 <div id="llist"></div>
 </section>
 <section id="rep" class="band tab hide">
-<div class="row" style="margin-bottom:10px"><div><label for="r1">From</label><input type="date" id="r1"></div><div><label for="r2">To</label><input type="date" id="r2"></div><div><button id="rGo" style="width:100%">Report dikhao</button></div></div>
+<div class="row" style="margin-bottom:10px"><div><label for="r1">From</label><input type="date" id="r1"></div><div><label for="r2">To</label><input type="date" id="r2"></div><div><button id="rGo" style="width:100%">Show report</button></div></div>
 <div id="rk" class="kpi"></div><div class="scroll"><table class="stack" id="rt"></table></div>
 </section>
 <section id="item" class="band tab hide">
-<div class="row" style="margin-bottom:10px"><div><label for="iQ">Item code / naam / customer</label><input id="iQ"></div><div><button id="iGo" style="width:100%">Search</button></div></div>
-<p class="mut">Jo item aaj ke plan mein hain wo upar dikhte hain. "~" = naam se andaaza lagaya size — operator ek baar sahi karke Save kare.</p>
+<div class="row" style="margin-bottom:10px"><div><label for="iQ">Item code / name / customer</label><input id="iQ"></div><div><button id="iGo" style="width:100%">Search</button></div></div>
+<p class="mut">Items in today's plan are shown. "~" = size estimated from the item name — operator should correct it once and Save.</p>
 <div id="ilist"></div>
 </section>
 <section id="veh" class="band tab hide">
-<p class="mut">Gaadi ka andar ka size (feet), payload (kg), aur aaj available hai ya nahi.</p>
+<p class="mut">Inner body size of each vehicle (feet), payload (kg), and whether it is available today.</p>
 <div class="scroll"><table class="stack" id="vt"></table></div>
 <button id="vAdd" style="margin-top:10px">+ Vehicle type</button>
 </section>
@@ -110,9 +110,9 @@ function suggest(lines){if(!V.length)return null;
 /* ---------- PIN ---------- */
 function needPin(then){
  if(PIN)return then();
- $('dlgB').innerHTML=`<h2 style="font-size:21px;margin-bottom:8px">Login</h2><div class="row"><div><label for="nm">Aapka naam</label><input id="nm" value="${esc(ME)}"></div><div><label for="pn">Dispatch PIN</label><input id="pn" type="password" inputmode="numeric"></div></div><div id="pe"></div><div class="flex" style="margin-top:10px"><button class="p" id="pOk">Login</button><button id="pX">Cancel</button></div>`;
+ $('dlgB').innerHTML=`<h2 style="font-size:21px;margin-bottom:8px">Login</h2><div class="row"><div><label for="nm">Your name</label><input id="nm" value="${esc(ME)}"></div><div><label for="pn">Dispatch PIN</label><input id="pn" type="password" inputmode="numeric"></div></div><div id="pe"></div><div class="flex" style="margin-top:10px"><button class="p" id="pOk">Login</button><button id="pX">Cancel</button></div>`;
  $('pX').onclick=()=>$('dlg').close();
- $('pOk').onclick=async()=>{try{if(!$('nm').value.trim())throw new Error('Naam bharo');const ok=await rpc('dsp_check',{p_pin:$('pn').value});if(!ok)throw new Error('PIN galat hai');
+ $('pOk').onclick=async()=>{try{if(!$('nm').value.trim())throw new Error('Enter your name');const ok=await rpc('dsp_check',{p_pin:$('pn').value});if(!ok)throw new Error('Wrong PIN');
   PIN=$('pn').value;ME=$('nm').value.trim();ls('dsp_pin',PIN);ls('dsp_me',ME);$('dlg').close();then()}catch(e){$('pe').innerHTML='<div class="warn">'+esc(e.message)+'</div>'}};
  $('dlg').showModal();
 }
@@ -132,29 +132,29 @@ function renderPlan(){
   const sg=suggest(lines),pct=sg&&sg.trips?Math.min(100,sg.f/sg.trips*100):0;
   const nod=lines.filter(l=>!dimOf(l.item_code)),est=lines.filter(l=>dimOf(l.item_code)?.est);
   return`<div class="cust"><div class="flex" style="justify-content:space-between"><h3>${esc(c)}</h3>${sg&&sg.trips?`<span class="big" style="font-size:20px;color:var(--g)">${esc(sg.v.name)}${sg.trips>1?' × '+sg.trips+' trips':''}</span>`:''}</div>
-  ${sg&&sg.trips?`<div class="bar"><i style="width:${pct.toFixed(0)}%"></i></div><div class="mut">Gaadi ~${pct.toFixed(0)}% bharegi · ${fmt(Math.round(sg.kg))} kg</div>`:''}
-  ${sg&&!sg.v.avail?`<div class="warn">${esc(sg.v.name)} aaj available nahi — chhoti gaadi mein poora maal nahi jayega.</div>`:''}
-  ${nod.length?`<div class="warn">${nod.length} item ka size nahi mila — Item size tab mein bharo.</div>`:est.length?`<div class="info">${est.length} item ka size naam se andaaza hai — confirm karo.</div>`:''}
+  ${sg&&sg.trips?`<div class="bar"><i style="width:${pct.toFixed(0)}%"></i></div><div class="mut">Vehicle ~${pct.toFixed(0)}% full · ${fmt(Math.round(sg.kg))} kg</div>`:''}
+  ${sg&&!sg.v.avail?`<div class="warn">${esc(sg.v.name)} is not available today — a smaller vehicle will not carry the full quantity.</div>`:''}
+  ${nod.length?`<div class="warn">${nod.length} item(s) have no size — enter it in the Item Size tab.</div>`:est.length?`<div class="info">${est.length} item(s) have an estimated size — please confirm.</div>`:''}
   <table><tbody>${lines.map(p=>`<tr><td><span class="tag ${esc(p.ptype||it(p.item_code).ptype)}">${esc(p.ptype||it(p.item_code).ptype||'?')}</span> <b>${esc(p.item_code)}</b> <span class="mut">${esc(p.wo?'WO '+p.wo:'')}</span><div class="mut">${esc(p.item_name||it(p.item_code).name)}</div></td><td class="n"><b>${fmt(p.plan_qty)}</b></td><td><span class="tag ${esc(p.status)}">${esc(p.status)}</span></td><td class="n"><button data-ep="${p.id}">Edit</button></td></tr>`).join('')}</tbody></table></div>`}).join('')
- :'<div class="card">Is date ka plan khaali hai. "+ Production V3 se job jodo" dabao.</div>';
+ :'<div class="card">No plan for this date. Tap "+ Add jobs from Production V3".</div>';
 }
 async function readyDlg(){
- const d=$('dt').value;$('dlgB').innerHTML='<p>Production V3 se job laa raha hoon…</p>';$('dlg').showModal();
+ const d=$('dt').value;$('dlgB').innerHTML='<p>Loading jobs from Production V3…</p>';$('dlg').showModal();
  let rows=[];try{rows=await rpc('dsp_ready',{p_from:addD(d,-7),p_to:d})}catch(e){$('dlgB').innerHTML='<div class="warn">'+esc(e.message)+'</div>';return}
  rows=rows.filter(r=>r.made>0&&r.planned<r.made);
  const draw=f=>{const q=f.toLowerCase();const rs=rows.filter(r=>(r.item+' '+r.customer+' '+r.model+' '+r.wo).toLowerCase().includes(q));
-  $('rdl').innerHTML=rs.length?rs.map((r,i)=>`<div class="cust"><div class="flex" style="justify-content:space-between"><div><span class="tag ${esc(r.ptype)}">${esc(r.ptype||'?')}</span> <b>${esc(r.item)}</b> · ${esc(r.customer)}<div class="mut">${esc(r.model)} · WO ${esc(r.wo)} · ${esc(r.date)}</div><div class="mut">Bana: <b>${fmt(r.made)}</b> (${esc(r.reached||'')}${r.complete?'':' — abhi chal raha'}) · Pehle plan: ${fmt(r.planned)}</div></div>
-  <div class="flex"><input type="number" style="width:110px" id="rq${i}" value="${r.made-r.planned}" aria-label="Qty"><button class="p" data-ad="${rows.indexOf(r)}" data-qi="rq${i}">Jodo</button></div></div></div>`).join(''):'<p class="mut">Koi naya bana hua job nahi mila.</p>'};
- $('dlgB').innerHTML=`<div class="flex" style="justify-content:space-between"><h2 style="font-size:21px">Bane hue job (pichhle 7 din)</h2><button id="rX">Band</button></div><p class="mut">Board banate hi yahan aa jata hai. Qty = production entry ki asli qty.</p><input id="rf" placeholder="Customer / item / WO search" style="margin-bottom:10px"><div id="rdl"></div>`;
+  $('rdl').innerHTML=rs.length?rs.map((r,i)=>`<div class="cust"><div class="flex" style="justify-content:space-between"><div><span class="tag ${esc(r.ptype)}">${esc(r.ptype||'?')}</span> <b>${esc(r.item)}</b> · ${esc(r.customer)}<div class="mut">${esc(r.model)} · WO ${esc(r.wo)} · ${esc(r.date)}</div><div class="mut">Produced: <b>${fmt(r.made)}</b> (${esc(r.reached||'')}${r.complete?'':' — in progress'}) · Already planned: ${fmt(r.planned)}</div></div>
+  <div class="flex"><input type="number" style="width:110px" id="rq${i}" value="${r.made-r.planned}" aria-label="Qty"><button class="p" data-ad="${rows.indexOf(r)}" data-qi="rq${i}">Add</button></div></div></div>`).join(''):'<p class="mut">No new produced jobs found.</p>'};
+ $('dlgB').innerHTML=`<div class="flex" style="justify-content:space-between"><h2 style="font-size:21px">Produced jobs (last 7 days)</h2><button id="rX">Close</button></div><p class="mut">Boards appear here as soon as they are produced. Qty = actual production entry quantity.</p><input id="rf" placeholder="Search customer / item / WO" style="margin-bottom:10px"><div id="rdl"></div>`;
  $('rX').onclick=()=>$('dlg').close();$('rf').oninput=()=>draw($('rf').value);draw('');
  $('rdl').onclick=e=>{const b=e.target.closest('[data-ad]');if(!b)return;const r=rows[+b.dataset.ad],qty=+$(b.dataset.qi).value;if(!qty)return;
-  needPin(async()=>{if(!$('dlg').open)$('dlg').showModal();await w('dsp_save_plan',{p:{plan_date:d,wo:r.wo,jc:r.jc,item_code:r.item,item_name:r.model,customer:r.customer,ptype:r.ptype,plan_qty:qty,by:ME}});r.planned+=qty;b.textContent='✓ Juda';b.disabled=true;await loadDay(d)})};
+  needPin(async()=>{if(!$('dlg').open)$('dlg').showModal();await w('dsp_save_plan',{p:{plan_date:d,wo:r.wo,jc:r.jc,item_code:r.item,item_name:r.model,customer:r.customer,ptype:r.ptype,plan_qty:qty,by:ME}});r.planned+=qty;b.textContent='✓ Added';b.disabled=true;await loadDay(d)})};
 }
 function manDlg(){
- $('dlgB').innerHTML=`<div class="flex" style="justify-content:space-between"><h2 style="font-size:21px">Item search</h2><button id="mX">Band</button></div><div class="flex" style="margin:10px 0"><input id="mq" placeholder="Code / naam / customer" style="flex:1"><button id="mg">Search</button></div><div id="ml"></div>`;
+ $('dlgB').innerHTML=`<div class="flex" style="justify-content:space-between"><h2 style="font-size:21px">Item search</h2><button id="mX">Close</button></div><div class="flex" style="margin:10px 0"><input id="mq" placeholder="Code / name / customer" style="flex:1"><button id="mg">Search</button></div><div id="ml"></div>`;
  $('mX').onclick=()=>$('dlg').close();
  const go=async()=>{const rs=await rpc('dsp_item_search',{p_q:$('mq').value.trim()});
-  $('ml').innerHTML=rs.map((r,i)=>`<div class="cust"><span class="tag ${esc(r.ptype)}">${esc(r.ptype)}</span> <b>${esc(r.item)}</b> · ${esc(r.customer)}<div class="mut">${esc(r.name)}</div><div class="flex" style="margin-top:6px"><input type="number" id="mq${i}" placeholder="Qty" style="width:120px"><button class="p" data-mi="${i}">Jodo</button></div></div>`).join('')||'<p class="mut">Kuch nahi mila</p>';
+  $('ml').innerHTML=rs.map((r,i)=>`<div class="cust"><span class="tag ${esc(r.ptype)}">${esc(r.ptype)}</span> <b>${esc(r.item)}</b> · ${esc(r.customer)}<div class="mut">${esc(r.name)}</div><div class="flex" style="margin-top:6px"><input type="number" id="mq${i}" placeholder="Qty" style="width:120px"><button class="p" data-mi="${i}">Add</button></div></div>`).join('')||'<p class="mut">Nothing found</p>';
   $('ml').onclick=e=>{const b=e.target.closest('[data-mi]');if(!b)return;const r=rs[+b.dataset.mi],qty=+$('mq'+b.dataset.mi).value;if(!qty)return;
    needPin(async()=>{if(!$('dlg').open)$('dlg').showModal();await w('dsp_save_plan',{p:{plan_date:$('dt').value,item_code:r.item,item_name:r.name,customer:r.customer,ptype:r.ptype,plan_qty:qty,by:ME}});b.textContent='✓';b.disabled=true;loadDay($('dt').value)})}};
  $('mg').onclick=go;$('mq').onkeydown=e=>{if(e.key==='Enter')go()};$('dlg').showModal();
@@ -175,39 +175,39 @@ function renderLoad(){
  $('llist').innerHTML=DAY.plans.length?DAY.plans.map(p=>{const v=V.find(x=>x.id===p.vehicle_id),inv=invOf(p);
   return`<div class="cust"><div class="flex" style="justify-content:space-between"><div><span class="tag ${esc(p.ptype)}">${esc(p.ptype||'?')}</span> <b>${esc(p.item_code)}</b> · ${esc(p.customer)}<div class="mut">${esc(p.item_name||'')}</div></div><span class="tag ${esc(p.status)}">${esc(p.status)}</span></div>
   <div class="mut" style="margin-top:4px">Plan <b>${fmt(p.plan_qty)}</b>${v?' · '+esc(v.name)+' '+esc(p.vehicle_no||''):''}${p.final_qty!=null?' · Loaded <b>'+fmt(p.final_qty)+'</b>':''}${inv?' · ERP invoice <b>'+fmt(inv)+'</b>':''}</div>
-  ${p.final_qty!=null&&inv&&inv!=p.final_qty?`<div class="warn">Loaded ${fmt(p.final_qty)} par ERP invoice ${fmt(inv)} — invoice check karo!</div>`:''}
-  <button class="p" data-ld="${p.id}" style="margin-top:8px">${p.status==='Dispatched'?'Dekho / sudhaaro':'Load karo'}</button></div>`}).join(''):'<div class="card">Is date ka koi plan nahi.</div>';
+  ${p.final_qty!=null&&inv&&inv!=p.final_qty?`<div class="warn">Loaded ${fmt(p.final_qty)} but ERP invoice is ${fmt(inv)} — check the invoice!</div>`:''}
+  <button class="p" data-ld="${p.id}" style="margin-top:8px">${p.status==='Dispatched'?'View / Edit':'Load'}</button></div>`}).join(''):'<div class="card">No plan for this date.</div>';
 }
 function loadDlg(id){
  const p=DAY.plans.find(x=>x.id==id),d=dimOf(p.item_code)||{},it=DAY.items[p.item_code]||{};
  $('dlgB').innerHTML=`<h2 style="font-size:21px">${esc(p.item_code)} · ${esc(p.customer)}</h2><p class="mut" style="margin:2px 0 8px">Plan ${fmt(p.plan_qty)} · ${esc(p.ptype||'')} · ${esc(it.name||p.item_name||'')}</p>
- <div class="row"><div><label for="lV">Jo gaadi lagi</label><select id="lV"><option value="">— chuno —</option>${V.map(v=>`<option value="${esc(v.id)}" ${p.vehicle_id===v.id?'selected':''}>${esc(v.name)}</option>`).join('')}</select></div><div><label for="lN">Gaadi no.</label><input id="lN" value="${esc(p.vehicle_no||'')}"></div></div>
- <div id="lW"></div><h3 style="font-size:16px;margin:10px 0 6px">Asli ginti (jitne tarike ho sake)</h3>
+ <div class="row"><div><label for="lV">Vehicle used</label><select id="lV"><option value="">— select —</option>${V.map(v=>`<option value="${esc(v.id)}" ${p.vehicle_id===v.id?'selected':''}>${esc(v.name)}</option>`).join('')}</select></div><div><label for="lN">Vehicle no.</label><input id="lN" value="${esc(p.vehicle_no||'')}"></div></div>
+ <div id="lW"></div><h3 style="font-size:16px;margin:10px 0 6px">Actual count (use as many methods as possible)</h3>
  <div class="cm"><div><span class="mut">A. Production entry qty</span><input id="cA" type="number" value="${esc(p.c_prod??'')}"></div>
- <div><span class="mut">B. Bundle × ${fmt(d.pcs_bundle||0)} + loose</span><div class="flex"><input id="cB1" type="number" placeholder="bundle" value="${esc(p.c_bundles??'')}" style="flex:1"><input id="cB2" type="number" placeholder="loose" value="${esc(p.c_loose??'')}" style="flex:1"></div><b class="big" id="cBo"></b></div>
+ <div><span class="mut">B. Bundle × ${fmt(d.pcs_bundle||0)} + loose</span><div class="flex"><input id="cB1" type="number" placeholder="bundles" value="${esc(p.c_bundles??'')}" style="flex:1"><input id="cB2" type="number" placeholder="loose" value="${esc(p.c_loose??'')}" style="flex:1"></div><b class="big" id="cBo"></b></div>
  <div><span class="mut">C. (Gross − Tare) ÷ ${d.wt?d.wt+' kg':'? kg'}</span><div class="flex"><input id="cC1" type="number" step="0.1" placeholder="gross" value="${esc(p.c_gross??'')}" style="flex:1"><input id="cC2" type="number" step="0.1" placeholder="tare" value="${esc(p.c_tare??'')}" style="flex:1"></div><b class="big" id="cCo"></b></div></div>
  <div id="lM"></div>
  <div class="row" style="margin-top:8px"><div><label for="lF">Final loaded qty = Invoice qty</label><input id="lF" type="number" value="${esc(p.final_qty??'')}"></div><div><label for="lR">Remark</label><input id="lR" value="${esc(p.remark||'')}"></div></div>
- <div class="flex" style="margin-top:12px"><button class="p" id="lS">Lock &amp; Dispatched</button><button id="lD">Save (loading chal rahi)</button><button id="lX">Close</button></div>`;
+ <div class="flex" style="margin-top:12px"><button class="p" id="lS">Lock &amp; Dispatched</button><button id="lD">Save (loading in progress)</button><button id="lX">Close</button></div>`;
  const n=k=>$(k).value===''?null:+$(k).value;
  const upd=()=>{const v=V.find(x=>x.id===$('lV').value);
   if(v){const c=cap(p.item_code,v),best=V.find(x=>cap(p.item_code,x).n>=p.plan_qty);
-   $('lW').innerHTML=c.nodim?'<div class="info">Item ka size nahi hai — capacity check nahi ho saka.</div>':c.n>=p.plan_qty?`<div class="ok">${esc(v.name)} mein ${c.est?'~':''}${fmt(c.n)} tak aayega — plan poora jayega.</div>`
-   :`<div class="warn">Galat gaadi! ${esc(v.name)} mein sirf ${c.est?'~':''}${fmt(c.n)} aayenge. ${fmt(p.plan_qty-c.n)} pcs reh jayenge.${best?' Sahi: '+esc(best.name)+(best.avail?'':' (N/A)'):' 2 trip lagenge.'}</div>`}else $('lW').innerHTML='';
+   $('lW').innerHTML=c.nodim?'<div class="info">Item size missing — capacity could not be checked.</div>':c.n>=p.plan_qty?`<div class="ok">${esc(v.name)} fits ${c.est?'~':''}${fmt(c.n)} pcs — full plan will go.</div>`
+   :`<div class="warn">Wrong vehicle! ${esc(v.name)} holds only ${c.est?'~':''}${fmt(c.n)} pcs. ${fmt(p.plan_qty-c.n)} pcs will be left behind.${best?' Right vehicle: '+esc(best.name)+(best.avail?'':' (N/A)'):' 2 trips needed.'}</div>`}else $('lW').innerHTML='';
   const b=n('cB1')!=null&&d.pcs_bundle>1?n('cB1')*d.pcs_bundle+(n('cB2')||0):null;
   const wq=n('cC1')!=null&&d.wt>0?Math.round(((n('cC1')||0)-(n('cC2')||0))/d.wt):null;
   $('cBo').textContent=b!=null?fmt(b):'';$('cCo').textContent=wq!=null?fmt(wq):'';
   const vals=[['Production',n('cA')],['Bundle',b],['Weight',wq]].filter(x=>x[1]!=null);let h='';
   if(vals.length){const mx=Math.max(...vals.map(x=>x[1])),mn=Math.min(...vals.map(x=>x[1])),df=mx?(mx-mn)/mx*100:0;
-   h=df>2?`<div class="warn">Ginti match nahi: ${vals.map(x=>x[0]+' '+fmt(x[1])).join(' · ')} (${df.toFixed(1)}% fark). Dobara gino.</div>`:`<div class="ok">Ginti match: ${vals.map(x=>x[0]+' '+fmt(x[1])).join(' · ')}</div>`;
-   if($('lF').value==='')$('lF').placeholder='Suggest: '+(b??n('cA')??wq)}
-  const f=n('lF');if(f!=null&&f!=p.plan_qty)h+=`<div class="info">Final ${fmt(f)} vs plan ${fmt(p.plan_qty)}: ${f>p.plan_qty?'+'+fmt(f-p.plan_qty):fmt(f-p.plan_qty)} — invoice ${fmt(f)} ki banegi.</div>`;
+   h=df>2?`<div class="warn">Counts do not match: ${vals.map(x=>x[0]+' '+fmt(x[1])).join(' · ')} (${df.toFixed(1)}% difference). Recount.</div>`:`<div class="ok">Counts match: ${vals.map(x=>x[0]+' '+fmt(x[1])).join(' · ')}</div>`;
+   if($('lF').value==='')$('lF').placeholder='Suggested: '+(b??n('cA')??wq)}
+  const f=n('lF');if(f!=null&&f!=p.plan_qty)h+=`<div class="info">Final ${fmt(f)} vs plan ${fmt(p.plan_qty)}: ${f>p.plan_qty?'+'+fmt(f-p.plan_qty):fmt(f-p.plan_qty)} — invoice will be for ${fmt(f)}.</div>`;
   $('lM').innerHTML=h};
  $('dlgB').oninput=upd;upd();
  const rec=s=>({id:p.id,status:s,vehicle_id:$('lV').value||null,vehicle_no:$('lN').value.trim(),c_prod:n('cA'),c_bundles:n('cB1'),c_loose:n('cB2'),c_gross:n('cC1'),c_tare:n('cC2'),final_qty:n('lF'),remark:$('lR').value.trim(),by:ME});
  $('lX').onclick=()=>$('dlg').close();
  $('lD').onclick=()=>needPin(async()=>{await w('dsp_save_load',{p:rec('Loading')});$('dlg').close();loadDay($('dt2').value)});
- $('lS').onclick=()=>{if(n('lF')==null||!$('lV').value){$('lM').insertAdjacentHTML('afterbegin','<div class="warn">Gaadi aur final qty dono bharo.</div>');return}
+ $('lS').onclick=()=>{if(n('lF')==null||!$('lV').value){$('lM').insertAdjacentHTML('afterbegin','<div class="warn">Enter both vehicle and final qty.</div>');return}
   needPin(async()=>{await w('dsp_save_load',{p:rec('Dispatched')});$('dlg').close();loadDay($('dt2').value)})};
  $('dlg').showModal();
 }
@@ -218,7 +218,7 @@ async function renderRep(){
  const ps=R.plans,inv=(p)=>R.inv.filter(i=>i.item===p.item_code&&i.date===p.plan_date).reduce((s,i)=>s+ +i.qty,0);
  const dis=ps.filter(p=>p.status==='Dispatched');
  $('rk').innerHTML=`<div><span class="mut">Lines</span><b>${ps.length}</b></div><div><span class="mut">Dispatched</span><b>${dis.length}</b></div><div><span class="mut">Short</span><b style="color:var(--red)">${dis.filter(p=>+p.final_qty<+p.plan_qty).length}</b></div><div><span class="mut">Excess</span><b style="color:var(--amb)">${dis.filter(p=>+p.final_qty>+p.plan_qty).length}</b></div><div><span class="mut">Invoice ≠ Loaded</span><b style="color:var(--red)">${dis.filter(p=>{const i=inv(p);return i&&i!=p.final_qty}).length}</b></div>`;
- $('rt').innerHTML='<thead><tr><th>Date</th><th>Customer</th><th>Item</th><th class="n">Plan</th><th class="n">Loaded</th><th class="n">Invoice</th><th>Gaadi</th><th>Status</th></tr></thead><tbody>'+ps.map(p=>{const i=inv(p),v=V.find(x=>x.id===p.vehicle_id),d=p.final_qty!=null?p.final_qty-p.plan_qty:0;
+ $('rt').innerHTML='<thead><tr><th>Date</th><th>Customer</th><th>Item</th><th class="n">Plan</th><th class="n">Loaded</th><th class="n">Invoice</th><th>Vehicle</th><th>Status</th></tr></thead><tbody>'+ps.map(p=>{const i=inv(p),v=V.find(x=>x.id===p.vehicle_id),d=p.final_qty!=null?p.final_qty-p.plan_qty:0;
   return`<tr><td>${esc(p.plan_date)}</td><td>${esc(p.customer)}</td><td>${esc(p.item_code)}</td><td class="n">${fmt(p.plan_qty)}</td><td class="n" style="color:${d<0?'var(--red)':d>0?'var(--amb)':'inherit'}">${p.final_qty!=null?fmt(p.final_qty):''}</td><td class="n" style="${i&&p.final_qty!=null&&i!=p.final_qty?'color:var(--red);font-weight:700':''}">${i?fmt(i):''}</td><td>${esc(v?.name||'')} ${esc(p.vehicle_no||'')}</td><td>${esc(p.status)}</td></tr>`}).join('')+'</tbody>';
 }
 
@@ -229,18 +229,18 @@ async function renderItem(){
  if(q){const rs=await rpc('dsp_item_search',{p_q:q});codes=rs.map(r=>r.item)}else codes=[...new Set(DAY.plans.map(p=>p.item_code))];
  const info=codes.length?await rpc('dsp_item_info',{p_codes:codes}):{};Object.assign(DAY.items,info);ITEMS=codes;
  $('ilist').innerHTML=codes.length?codes.map((c,i)=>{const it=info[c]||{},d=dimOf(c)||{},sv=it.dim||{};
-  return`<div class="cust"><div><span class="tag ${esc(it.ptype)}">${esc(it.ptype||'?')}</span> <b>${esc(c)}</b> · ${esc(it.customer||'')}${d.est?' <span class="tag">~ andaaza</span>':sv.l_mm?' <span class="tag Dispatched">saved</span>':''}<div class="mut">${esc(it.name||'')}</div></div>
+  return`<div class="cust"><div><span class="tag ${esc(it.ptype)}">${esc(it.ptype||'?')}</span> <b>${esc(c)}</b> · ${esc(it.customer||'')}${d.est?' <span class="tag">~ estimate</span>':sv.l_mm?' <span class="tag Dispatched">saved</span>':''}<div class="mut">${esc(it.name||'')}</div></div>
   <div class="row" style="margin-top:6px">${[['l_mm','L mm'],['w_mm','W mm'],['h_mm','H mm']].map(([f,l])=>`<div><label>${l}</label><input type="number" step="0.1" id="i${i}${f}" value="${esc(d[f]??'')}"></div>`).join('')}
   <div><label>Kg / pc${it.bom_kg?' (BOM '+esc(it.bom_kg)+')':''}</label><input type="number" step="0.001" id="i${i}wt_kg" value="${esc(sv.wt_kg??it.bom_kg??'')}"></div>
   <div><label>Pcs / bundle</label><input type="number" id="i${i}pcs_bundle" value="${esc(sv.pcs_bundle??1)}"></div><div><button class="p" data-si="${i}" style="width:100%">Save</button></div></div>
-  <p class="mut" style="margin:4px 0 0">Pcs/bundle 1 = L×W×H ek piece ka (H = motai). Bundle ho to L×W×H poore bundle ka.</p></div>`}).join(''):'<div class="card">Aaj ke plan mein koi item nahi. Upar search karo.</div>';
+  <p class="mut" style="margin:4px 0 0">Pcs/bundle 1 = L×W×H of one piece (H = thickness). For bundles, enter L×W×H of the whole bundle.</p></div>`}).join(''):'<div class="card">No items in today\'s plan. Search above.</div>';
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-si]');if(!b)return;const i=b.dataset.si,c=ITEMS[i],g=f=>{const v=$('i'+i+f).value;return v===''?null:+v};
  needPin(async()=>{await w('dsp_save_item',{p:{item_code:c,l_mm:g('l_mm'),w_mm:g('w_mm'),h_mm:g('h_mm'),wt_kg:g('wt_kg'),pcs_bundle:g('pcs_bundle')||1,by:ME}});b.textContent='✓ Saved';const inf=await rpc('dsp_item_info',{p_codes:[c]});Object.assign(DAY.items,inf)})});
 
 /* ---------- VEHICLES ---------- */
 function renderVeh(){
- $('vt').innerHTML='<thead><tr><th>Name</th><th class="n">L ft</th><th class="n">W ft</th><th class="n">H ft</th><th class="n">Payload kg</th><th>Available</th><th></th></tr></thead><tbody>'+V.map(v=>`<tr><td data-l="Name"><input data-v="${esc(v.id)}" data-f="name" value="${esc(v.name)}"></td>${['l_ft','w_ft','h_ft','payload_kg'].map(f=>`<td class="n" data-l="${f}"><input type="number" step="0.1" data-v="${esc(v.id)}" data-f="${f}" value="${esc(v[f])}"></td>`).join('')}<td data-l="Available"><select data-v="${esc(v.id)}" data-f="avail"><option value="1" ${v.avail?'selected':''}>Haan</option><option value="0" ${v.avail?'':'selected'}>Nahi</option></select></td><td><button class="d" data-dv="${esc(v.id)}">×</button></td></tr>`).join('')+'</tbody>';
+ $('vt').innerHTML='<thead><tr><th>Name</th><th class="n">L ft</th><th class="n">W ft</th><th class="n">H ft</th><th class="n">Payload kg</th><th>Available</th><th></th></tr></thead><tbody>'+V.map(v=>`<tr><td data-l="Name"><input data-v="${esc(v.id)}" data-f="name" value="${esc(v.name)}"></td>${['l_ft','w_ft','h_ft','payload_kg'].map(f=>`<td class="n" data-l="${f}"><input type="number" step="0.1" data-v="${esc(v.id)}" data-f="${f}" value="${esc(v[f])}"></td>`).join('')}<td data-l="Available"><select data-v="${esc(v.id)}" data-f="avail"><option value="1" ${v.avail?'selected':''}>Yes</option><option value="0" ${v.avail?'':'selected'}>No</option></select></td><td><button class="d" data-dv="${esc(v.id)}">×</button></td></tr>`).join('')+'</tbody>';
 }
 $('vt').addEventListener('change',e=>{const t=e.target,v=V.find(x=>x.id===t.dataset.v);if(!v)return;v[t.dataset.f]=t.dataset.f==='name'?t.value:t.dataset.f==='avail'?t.value==='1':+t.value;
  needPin(async()=>{await w('dsp_save_vehicle',{p:v});boot()})});
